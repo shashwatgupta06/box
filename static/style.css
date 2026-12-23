@@ -36,12 +36,6 @@ code { font-family: var(--mono); }
 .orbs i:nth-child(1) { width: 620px; height: 620px; left: -160px; top: 10%; background: #145C46; }
 .orbs i:nth-child(2) { width: 520px; height: 520px; right: -140px; top: -120px; background: #0E3F31; animation-duration: 48s; }
 .orbs i:nth-child(3) { width: 700px; height: 700px; left: 40%; bottom: -420px; background: #C9A227; opacity: .10; animation-duration: 56s; }
-/* two thin gold chevrons on the left, very faint (reference: dark green + gold luxury) */
-.orbs::before, .orbs::after { content: ""; position: absolute; top: -10%; height: 120%; width: 46vw; left: -14vw; pointer-events: none;
-  background: linear-gradient(115deg, transparent 49.6%, rgba(243, 215, 123, .22) 49.8%, rgba(201, 162, 39, .14) 50.2%, transparent 50.4%) top / 100% 50% no-repeat,
-              linear-gradient(65deg, transparent 49.6%, rgba(201, 162, 39, .14) 49.8%, rgba(243, 215, 123, .22) 50.2%, transparent 50.4%) bottom / 100% 50% no-repeat; }
-.orbs::after { left: -8vw; opacity: .6; }
-@media (max-width: 899px) { .orbs::before, .orbs::after { width: 90vw; left: -40vw; } .orbs::after { left: -30vw; } }
 @keyframes float { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(50px, -30px, 0); } }
 
 /* ---------- glass ---------- */
