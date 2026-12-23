@@ -3,69 +3,116 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fbf6f6">
+<meta name="theme-color" content="#0B0E14">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-title" content="Box">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Box</title>
 <link rel="stylesheet" href="static/style.css">
 <link rel="manifest" href="static/manifest.webmanifest">
 <link rel="apple-touch-icon" href="static/apple-touch-icon.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect x='8' y='8' width='84' height='84' rx='26' fill='%231c1617'/><path d='M30 40l20-11 20 11v22L50 73 30 62z' fill='none' stroke='%23fbf6f6' stroke-width='6' stroke-linejoin='round'/><path d='M30 40l20 11 20-11M50 51v22' fill='none' stroke='%23fbf6f6' stroke-width='6' stroke-linejoin='round'/></svg>">
-<script>
-  // Apply the saved or system theme before first paint.
-  try {
-    const t = localStorage.getItem("box.theme");
-    if (t) document.documentElement.dataset.theme = t;
-  } catch (e) {}
-</script>
 </head>
 <body>
+<div class="orbs" aria-hidden="true"><i></i><i></i><i></i></div>
 
-<header class="topbar">
-  <button class="logo-btn glass" id="logoBtn" title="All saves" aria-label="All saves">
-    <svg viewBox="0 0 24 24"><path d="M4 8.2 12 4l8 4.2v7.6L12 20l-8-4.2z"/><path d="m4 8.2 8 4.3 8-4.3M12 12.5V20"/></svg>
-  </button>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <button class="logo-btn" id="logoBtn" title="All saves" aria-label="All saves">
+        <img src="static/icon-192.png" alt="">
+      </button>
+      <h1>Box<small id="hSub">&nbsp;</small></h1>
+    </div>
+    <div class="top-right">
+      <nav class="tabs glass" id="viewNav" aria-label="Views">
+        <button data-view="all" class="active">All</button>
+        <button data-view="unsorted">Unsorted</button>
+        <button data-view="trash">Trash</button>
+      </nav>
+      <button class="glass pill status" id="statusBtn" title="Sync status">
+        <span class="dot" id="statusDot"></span><span class="pill-txt" id="statusText">Starting…</span>
+      </button>
+      <button class="btn primary create" id="addBtn">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Add</span>
+      </button>
+      <button class="ibtn glass menu-btn" id="menuBtn" aria-label="Collections and settings">
+        <svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>
+      </button>
+    </div>
+  </header>
 
-  <nav class="navpill glass" id="viewNav" aria-label="Views">
-    <button data-view="all" class="active">All</button>
-    <button data-view="unsorted">Unsorted</button>
-    <button data-view="trash">Trash</button>
-  </nav>
+  <div class="layout">
+    <main class="main page">
+      <section class="stats grid g4" id="stats" aria-label="Summary" hidden></section>
 
-  <label class="searchpill glass">
-    <span class="scope-chip" id="scopeChip"><span class="scope-thumb" id="scopeThumb"></span><span id="scopeName">Box</span></span>
-    <input type="search" id="searchInput" placeholder="Search your Box…" autocomplete="off" enterkeyhint="search">
-    <kbd class="kbd">/</kbd>
-  </label>
+      <section class="hero">
+        <div class="hero-text">
+          <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+          <h2 id="heroTitle">All saves</h2>
+          <p class="meta" id="heroMeta">&nbsp;</p>
+        </div>
+        <div class="tools" id="tools"></div>
+      </section>
 
-  <div class="rightpill glass">
-    <button class="status" id="statusBtn" title="Sync status"><span class="dot" id="statusDot"></span></button>
-    <button class="create" id="addBtn">Add</button>
-    <button class="menu-btn" id="menuBtn" aria-label="Collections and settings">
-      <svg viewBox="0 0 24 24"><path d="M5 9h14M5 15h14"/></svg>
-    </button>
+      <div class="toolbar">
+        <label class="searchpill">
+          <span class="scope-chip" id="scopeChip"><span class="scope-thumb" id="scopeThumb"></span><span id="scopeName">Box</span></span>
+          <input type="search" id="searchInput" placeholder="Search your Box…" autocomplete="off" enterkeyhint="search">
+          <kbd class="kbd">/</kbd>
+        </label>
+        <nav class="kinds chips" id="kindTabs" aria-label="Filter by type">
+          <button class="chip active" data-kind="">Everything</button>
+          <button class="chip" data-kind="article">Articles</button>
+          <button class="chip" data-kind="video">Videos</button>
+          <button class="chip" data-kind="image">Images</button>
+          <button class="chip" data-kind="file">Files</button>
+          <button class="chip" data-kind="note">Notes</button>
+        </nav>
+      </div>
+
+      <nav class="col-chips chips" id="colChips" aria-label="Collections"></nav>
+      <section class="shelf" id="shelf" aria-label="Collections"></section>
+      <h3 class="sect" id="boardLabel" hidden>Latest saves</h3>
+      <section class="board" id="board" aria-live="polite"></section>
+      <div class="more" id="more" hidden>Loading more…</div>
+    </main>
+
+    <!-- Collections and status: a sticky side panel on wide screens, a sliding drawer below 1200 px -->
+    <aside class="drawer side" id="drawer" aria-label="Collections and settings">
+      <div class="glass card side-status">
+        <div class="drawer-head">
+          <span class="k">Your Box</span>
+          <button class="ibtn" id="drawerClose" aria-label="Close">
+            <svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>
+          </button>
+        </div>
+        <div class="status-row" id="syncRow"><span class="dot"></span><span class="txt">Starting…</span></div>
+        <button class="status-row clickable" id="backupRow" title="Back up now"><span class="dot"></span><span class="txt">Backup</span></button>
+        <button class="status-row clickable" id="aiRow" title="Write AI titles"><span class="dot"></span><span class="txt">AI titles</span></button>
+      </div>
+      <div class="glass card fill side-cols">
+        <nav class="drawer-views" id="drawerViews"></nav>
+        <div class="drawer-label"><span class="k">Collections</span> <button class="link-btn" id="drawerNewCol">+ New</button></div>
+        <ul class="tree scroll" id="tree"></ul>
+        <div class="foot-actions">
+          <button class="btn glassy sm" id="exportBtn" title="Download everything in Box as a JSON file">Export</button>
+          <button class="btn glassy sm" id="signOutBtn" hidden>Sign out</button>
+        </div>
+      </div>
+    </aside>
   </div>
-</header>
+</div>
 
-<main class="page">
-  <section class="hero">
-    <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
-    <h1 id="heroTitle">All saves</h1>
-    <p class="meta" id="heroMeta">&nbsp;</p>
-    <div class="tools" id="tools"></div>
-    <nav class="kinds" id="kindTabs" aria-label="Filter by type">
-      <button class="active" data-kind="">Everything</button>
-      <button data-kind="article">Articles</button>
-      <button data-kind="video">Videos</button>
-      <button data-kind="image">Images</button>
-      <button data-kind="file">Files</button>
-      <button data-kind="note">Notes</button>
-    </nav>
-  </section>
-
-  <section class="shelf" id="shelf" aria-label="Collections"></section>
-  <h2 class="section-label" id="boardLabel" hidden>Latest saves</h2>
-  <section class="board" id="board" aria-live="polite"></section>
-  <div class="more" id="more" hidden>Loading more…</div>
-</main>
+<!-- Phone tab bar -->
+<nav class="tabbar glass" id="tabbar" aria-label="Views">
+  <button data-view="all" class="active"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg><span>All</span></button>
+  <button data-view="unsorted"><svg viewBox="0 0 24 24"><path d="M4 13.5 6.3 6a1.5 1.5 0 0 1 1.4-1h8.6a1.5 1.5 0 0 1 1.4 1l2.3 7.5v4a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><path d="M4 13.5h4.5l1 2h5l1-2H20"/></svg><span>Unsorted</span></button>
+  <button data-tab="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/></svg><span>Search</span></button>
+  <button data-view="trash"><svg viewBox="0 0 24 24"><path d="M4.5 7h15M10 7V5h4v2M6.5 7l1 12.5h9l1-12.5"/></svg><span>Trash</span></button>
+  <button data-tab="menu"><svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h3.6l2 2h7.4a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></svg><span>Collections</span></button>
+</nav>
 
 <!-- Selection bar (select mode) -->
 <div class="select-bar glass" id="selectBar" hidden>
@@ -74,28 +121,7 @@
   <button class="btn ghost" id="selCancel">Done</button>
 </div>
 
-<!-- Collections drawer -->
 <div class="scrim" id="scrim"></div>
-<aside class="drawer" id="drawer" aria-label="Collections and settings">
-  <div class="drawer-head">
-    <span class="drawer-title">Your Box</span>
-    <button class="icon-round" id="drawerClose" aria-label="Close">
-      <svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>
-    </button>
-  </div>
-  <nav class="drawer-views" id="drawerViews"></nav>
-  <div class="drawer-label">Collections <button class="link-btn" id="drawerNewCol">+ New</button></div>
-  <ul class="tree" id="tree"></ul>
-  <div class="drawer-foot">
-    <div class="status-row" id="syncRow"><span class="dot"></span><span class="txt">Starting…</span></div>
-    <button class="status-row clickable" id="backupRow" title="Back up now"><span class="dot"></span><span class="txt">Backup</span></button>
-    <div class="foot-actions">
-      <button class="chip-btn" id="themeBtn">Dark mode</button>
-      <button class="chip-btn" id="exportBtn" title="Download everything in Box as a JSON file">Export</button>
-      <button class="chip-btn" id="signOutBtn" hidden>Sign out</button>
-    </div>
-  </div>
-</aside>
 
 <!-- Item detail -->
 <dialog id="dlgItem" class="sheet sheet-item">
@@ -119,7 +145,7 @@
     <button class="item-col" id="itemCol"></button>
     <div class="item-actions" id="itemActions"></div>
   </div>
-  <button class="icon-round sheet-close" data-close aria-label="Close">
+  <button class="ibtn sheet-close" data-close aria-label="Close">
     <svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg>
   </button>
 </dialog>

@@ -88,6 +88,9 @@ function showSignIn(message) {
   $("#boardLabel").hidden = true;
   $("#heroTitle").textContent = "Box";
   $("#heroMeta").textContent = "Your saves from Telegram";
+  $("#hSub").textContent = "Your saves from Telegram";
+  $("#stats").hidden = true;
+  $("#colChips").innerHTML = "";
   $("#crumbs").innerHTML = "";
   $("#signOutBtn").hidden = true;
   const noServer = STATIC_HOST && !SERVER;
@@ -221,6 +224,25 @@ const jsonBody = (method, obj) => ({
 });
 
 /* ---------- helpers ---------- */
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+// Glass cards tilt a little towards the mouse and lift; off for reduced motion and touch screens.
+let tiltEl = null;
+function untilt() { if (tiltEl) { tiltEl.style.transform = ""; tiltEl.classList.remove("hov"); tiltEl = null; } }
+document.addEventListener("pointermove", (e) => {
+  if (e.pointerType !== "mouse" || reduceMotion.matches || state.selecting) { untilt(); return; }
+  const el = e.target.closest?.(".tilt");
+  if (el !== tiltEl) untilt();
+  if (!el) return;
+  tiltEl = el;
+  const r = el.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+  const amp = Math.max(1, 3.5 - r.width / 500);
+  el.style.transform = `perspective(1400px) rotateX(${((0.5 - y) * amp).toFixed(2)}deg) rotateY(${((x - 0.5) * amp).toFixed(2)}deg) translateZ(4px)`;
+  el.classList.add("hov");
+}, { passive: true });
+document.addEventListener("pointerleave", untilt);
+window.addEventListener("blur", untilt);
 let toastTimer;
 function toast(msg, { image = null, sub = "", action = null, onAction = null, ms = 2200 } = {}) {
   const t = $("#toast");
@@ -259,6 +281,14 @@ function when(iso) {
   return d.toLocaleDateString(undefined, o);
 }
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function ago(iso) {
+  const m = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (!(m >= 0)) return "just now";
+  if (m < 1) return "just now";
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `${h} h ago` : when(iso).toLowerCase();
+}
 
 function indexCollections(tree) {
   state.byId.clear();
@@ -321,6 +351,7 @@ let aiTimer = null;
 function updateAi(ai) {
   const was = state.ai?.state;
   state.ai = ai || null;
+  renderPill();
   if (!ai) return;
   if (was === "running" && ai.state !== "running") {
     const parts = [];
@@ -471,7 +502,11 @@ function renderStatus(status, backup) {
     error: status.detail || "Sync error",
     unconfigured: "Telegram not set up",
   }[status.state] || status.state;
-  $("#statusDot").className = "dot " + cls;
+  state.status = status;
+  state.statusLabel = { online: "Synced", connecting: "Connecting…", starting: "Starting…", error: "Sync error",
+                        unconfigured: "Not set up" }[status.state] || label;
+  state.statusCls = cls;
+  renderPill();
   $("#statusBtn").title = label + (status.detail && status.state !== "error" ? ` — ${status.detail}` : "");
   $("#syncRow .dot").className = "dot " + cls;
   $("#syncRow .txt").textContent = label;
@@ -491,6 +526,28 @@ function renderStatus(status, backup) {
   $("#backupRow .txt").textContent = blabel;
   $("#backupRow").title = (b.detail || "") + (b.state === "disabled" ? "" : " — click to back up now");
 }
+
+// The header pill: sync state, or the AI titles pass while it runs.
+function renderPill() {
+  const ai = state.ai;
+  const running = ai?.state === "running";
+  $("#statusDot").className = "dot " + (running ? "busy" : (state.statusCls || ""));
+  $("#statusText").textContent = running ? `Titling ${ai.done}/${ai.total}` : (state.statusLabel || "Starting…");
+  const row = $("#aiRow");
+  let txt = "AI titles", cls = "";
+  if (!ai) row.hidden = true;
+  else {
+    row.hidden = false;
+    if (running) { txt = `Writing AI titles · ${ai.done} of ${ai.total}`; cls = "busy"; }
+    else if (ai.state === "error") { txt = ai.detail || "AI titles stopped"; cls = "error"; }
+    else if (!ai.ready) txt = "AI titles not set up";
+    else if (ai.pending) txt = `${plural(ai.pending, "link")} without an AI title`;
+    else { txt = "Every link has an AI title"; cls = "online"; }
+  }
+  $("#aiRow .dot").className = "dot " + cls;
+  $("#aiRow .txt").textContent = txt;
+}
+$("#aiRow").addEventListener("click", () => runAi().then(renderHero).catch(() => {}));
 
 $("#backupRow").addEventListener("click", async () => {
   $("#backupRow .txt").textContent = "Backing up…";
@@ -538,7 +595,16 @@ function renderHero() {
   thumb.innerHTML = cover ? "" : (c ? I.folder : I.box);
 
   // views
-  $$("#viewNav button").forEach((b) => b.classList.toggle("active", !c && b.dataset.view === state.view));
+  $$("#viewNav button, #tabbar [data-view]").forEach((b) => b.classList.toggle("active", !c && b.dataset.view === state.view));
+  $("#tabbar [data-tab=menu]").classList.toggle("active", !!c);
+
+  // header context line: totals and when Telegram last synced
+  const sub = [plural(state.counts.all, "save"), plural(state.collections.length, "collection")];
+  const ls = state.status?.last_sync;
+  if (ls) sub.push(`synced ${ago(ls)}`);
+  $("#hSub").textContent = sub.join(" · ");
+  renderStats();
+  renderColChips();
   document.title = c ? `${c.name} · Box` : (state.view === "all" ? "Box" : `${title} · Box`);
 
   // tools
@@ -570,6 +636,73 @@ function renderHero() {
   $("#tools").innerHTML = tools.map(([act, icon, label, cls]) =>
     `<button class="tool ${cls || ""}" data-act="${act}"><i>${icon}</i><span>${label}</span></button>`).join("");
 }
+
+/* ---------- summary cards (All saves home only) ---------- */
+function renderStats() {
+  const box = $("#stats");
+  const home = !signedOut && !current() && state.view === "all" && !state.q && !state.kind;
+  box.hidden = !home;
+  if (!home) return;
+  const ai = state.ai;
+  const top = [...state.collections].sort((a, b) => b.total - a.total).slice(0, 4);
+  const max = Math.max(1, ...top.map((c) => c.total));
+  let aiV = "–", aiSub = "no data yet", aiBar = "";
+  if (ai) {
+    if (ai.state === "running") {
+      aiV = `${ai.done}<small>/ ${ai.total}</small>`;
+      aiSub = "Writing titles…";
+      aiBar = `<div class="bar"><i style="width:${ai.total ? Math.round(100 * ai.done / ai.total) : 0}%"></i></div>`;
+    } else if (!ai.ready) { aiV = String(ai.pending ?? 0); aiSub = "Not set up on the server"; }
+    else if (ai.pending) { aiV = String(ai.pending); aiSub = "links waiting · tap to write"; }
+    else { aiV = "0"; aiSub = "Every link has an AI title"; }
+  }
+  const html = `
+    <button class="glass card tilt stat" data-stat="all">
+      <div class="k">Saves</div><div class="v">${state.counts.all}</div>
+      <div class="muted">${plural(state.collections.length, "collection")} · ${state.counts.trash} in trash</div></button>
+    <button class="glass card tilt stat" data-stat="unsorted">
+      <div class="k">Unsorted</div><div class="v">${state.counts.unsorted}</div>
+      <div class="muted">${state.counts.unsorted ? "waiting for a collection" : "everything is filed"}</div></button>
+    <button class="glass card tilt stat" data-stat="ai">
+      <div class="k">AI titles</div><div class="v">${aiV}</div><div class="muted">${esc(aiSub)}</div>${aiBar}</button>
+    <div class="glass card tilt stat wide">
+      <div class="k">Top collections</div>
+      ${top.length ? `<div class="hb">${top.map((c) => `<button class="hrow" data-stat-col="${c.id}"><span>${esc(c.name)}</span>
+        <div class="bar"><i style="width:${Math.round(100 * c.total / max)}%"></i></div><span>${c.total}</span></button>`).join("")}</div>`
+        : `<div class="v">–</div><div class="muted">No collections yet</div>`}
+    </div>`;
+  if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+}
+$("#stats").addEventListener("click", (e) => {
+  const col = e.target.closest("[data-stat-col]");
+  if (col) { go({ view: "all", collectionId: +col.dataset.statCol }); return; }
+  const b = e.target.closest("[data-stat]");
+  if (!b) return;
+  if (b.dataset.stat === "unsorted") go({ view: "unsorted", collectionId: null });
+  else if (b.dataset.stat === "ai") runAi().then(renderHero).catch(() => {});
+  else window.scrollTo({ top: $("#board").offsetTop - 20, behavior: reduceMotion.matches ? "auto" : "smooth" });
+});
+
+/* ---------- collection chips (phones; the side panel lists them on wide screens) ---------- */
+function renderColChips() {
+  const box = $("#colChips");
+  if (signedOut || state.q || state.view !== "all") { box.innerHTML = ""; return; }
+  const c = current();
+  const list = c ? (c.children || []) : state.collections;
+  const chips = [];
+  if (c) chips.push(`<button class="chip" data-chip="${c.parent ? c.parent.id : ""}">← ${esc(c.parent ? c.parent.name : "All saves")}</button>`);
+  list.forEach((x) => chips.push(`<button class="chip" data-chip="${x.id}">${esc(x.name)} <span class="n">${x.total}</span></button>`));
+  if (!c && state.counts.unsorted) chips.push(`<button class="chip" data-chip="unsorted">Unsorted <span class="n">${state.counts.unsorted}</span></button>`);
+  const html = chips.join("");
+  if (box.dataset.html !== html) { box.innerHTML = html; box.dataset.html = html; }
+}
+$("#colChips").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-chip]");
+  if (!b) return;
+  const v = b.dataset.chip;
+  if (v === "unsorted") go({ view: "unsorted", collectionId: null });
+  else go({ view: "all", collectionId: v ? +v : null });
+});
 
 $("#crumbs").addEventListener("click", (e) => {
   const b = e.target.closest("[data-go]");
@@ -634,7 +767,7 @@ function renderShelf() {
   list.forEach((col) => {
     const imgs = coverImages(col, 3);
     const card = document.createElement("button");
-    card.className = "col-card";
+    card.className = "col-card glass tilt";
     card.innerHTML =
       (imgs.length
         ? `<div class="col-cover">${[0, 1, 2].map((i) => `<span style="${imgs[i] ? `background-image:url('${esc(imgs[i])}')` : ""}"></span>`).join("")}</div>`
@@ -658,6 +791,11 @@ function columnCount() {
 
 function renderBoard() {
   const board = $("#board");
+  // New content after a view change fades in; background refreshes redraw without motion.
+  const animate = state.animateNext || !!board.querySelector(".skeleton");
+  state.animateNext = false;
+  board.classList.remove("view-in");
+  if (animate) { void board.offsetWidth; board.classList.add("view-in"); }
   board.innerHTML = "";
   if (signedOut) return;
   if (!state.loaded) return;
@@ -688,7 +826,7 @@ function emptyState() {
 
 function tile(it) {
   const el = document.createElement("article");
-  el.className = "tile" + (it.trashed ? " trashed" : "") + (state.fresh.has(it.id) ? " fresh" : "") +
+  el.className = "tile glass tilt" + (it.trashed ? " trashed" : "") + (state.fresh.has(it.id) ? " fresh" : "") +
     (state.selected.has(it.id) ? " selected" : "");
   el.dataset.id = it.id;
   el.tabIndex = 0;
@@ -1152,22 +1290,6 @@ $("#drawerViews").addEventListener("click", (e) => {
   go({ view: b.dataset.view, collectionId: null });
 });
 
-/* theme */
-function effectiveTheme() {
-  return document.documentElement.dataset.theme ||
-    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-}
-function syncThemeUI() {
-  const dark = effectiveTheme() === "dark";
-  $("#themeBtn").textContent = dark ? "Light mode" : "Dark mode";
-  $('meta[name="theme-color"]').content = dark ? "#151112" : "#fbf6f6";
-}
-$("#themeBtn").addEventListener("click", () => {
-  const next = effectiveTheme() === "dark" ? "light" : "dark";
-  document.documentElement.dataset.theme = next;
-  store.set("box.theme", next);
-  syncThemeUI();
-});
 $("#signOutBtn").addEventListener("click", async () => {
   if (!await askConfirm({ title: "Sign out of Box on this device?", ok: "Sign out",
                           body: "You can sign in again with a code from your Telegram chat." })) return;
@@ -1203,7 +1325,7 @@ function go({ view, collectionId }) {
   renderHero();
   renderDrawer();
   refresh();   // collections too: the previous action may have created, renamed or deleted one
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: reduceMotion.matches ? "auto" : "smooth" });
 }
 function fromHash() {
   const h = location.hash.slice(1);
@@ -1232,19 +1354,31 @@ $("#viewNav").addEventListener("click", (e) => {
   if (b) go({ view: b.dataset.view, collectionId: null });
 });
 $("#logoBtn").addEventListener("click", () => go({ view: "all", collectionId: null }));
+$("#tabbar").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.view) go({ view: b.dataset.view, collectionId: null });
+  else if (b.dataset.tab === "menu") openDrawer();
+  else if (b.dataset.tab === "search") {
+    const input = $("#searchInput");
+    input.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth", block: "center" });
+    input.focus({ preventScroll: true });
+  }
+});
 
 $("#kindTabs").addEventListener("click", (e) => {
   const t = e.target.closest("button");
   if (!t) return;
   state.kind = t.dataset.kind;
   $$("#kindTabs button").forEach((x) => x.classList.toggle("active", x === t));
+  state.animateNext = true;
   loadItems();
 });
 
 let searchTimer;
 $("#searchInput").addEventListener("input", (e) => {
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => { state.q = e.target.value.trim(); loadItems(); }, 220);
+  searchTimer = setTimeout(() => { state.q = e.target.value.trim(); state.animateNext = true; loadItems(); }, 220);
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && !document.querySelector("dialog[open]")) {
@@ -1276,7 +1410,7 @@ function showSkeleton() {
   const n = columnCount();
   const hs = [220, 300, 180, 260, 340, 200, 280, 240];
   board.innerHTML = Array.from({ length: n }, (_, c) =>
-    `<div class="board-col">${[0, 1].map((r) => `<div class="tile skeleton"><div class="tile-frame" style="height:${hs[(c * 2 + r) % hs.length]}px"></div></div>`).join("")}</div>`).join("");
+    `<div class="board-col">${[0, 1].map((r) => `<div class="tile glass skeleton"><div class="tile-frame" style="height:${hs[(c * 2 + r) % hs.length]}px"></div></div>`).join("")}</div>`).join("");
   $("#shelf").innerHTML = "";
   $("#boardLabel").hidden = true;
 }
@@ -1289,8 +1423,6 @@ window.addEventListener("resize", () => {
 
 /* ---------- boot ---------- */
 (function boot() {
-  syncThemeUI();
-  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", syncThemeUI);
   lastCols = columnCount();
   showSkeleton();
   const shared = takeShared();
