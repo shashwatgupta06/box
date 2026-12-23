@@ -13,7 +13,7 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; background: #0B0E14; }
+html { -webkit-text-size-adjust: 100%; }
 body {
   font: 14px/1.45 var(--font); color: var(--ink); letter-spacing: -.005em; min-height: 100vh;
   background: radial-gradient(1400px 900px at 15% -20%, rgba(255, 214, 10, .20), transparent 60%),
