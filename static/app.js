@@ -421,7 +421,7 @@ document.addEventListener("visibilitychange", () => {
 const PAGE = 60;
 let itemsReq = 0;
 function itemsQuery(limit, offset = 0) {
-  const p = new URLSearchParams({ view: state.view, limit, offset });
+  const p = new URLSearchParams({ view: state.view === "recent" ? "all" : state.view, limit, offset });
   if (state.collectionId) p.set("collection_id", state.collectionId);
   if (state.kind) p.set("kind", state.kind);
   if (state.q) p.set("q", state.q);
@@ -453,7 +453,7 @@ async function loadItems({ quiet = false } = {}) {
 
 let loadingMore = false;
 async function loadMore() {
-  if (loadingMore || !state.hasMore || !state.loaded) return;
+  if (loadingMore || !state.hasMore || !state.loaded || isHome()) return;
   loadingMore = true;
   const req = itemsReq;
   try {
@@ -477,8 +477,10 @@ async function loadMore() {
     if (state.hasMore && $("#more").getBoundingClientRect().top < innerHeight + 600) setTimeout(loadMore, 50);
   }
 }
+// the All saves home shows only folders (Recent saves + collections), so it never pages in more saves
+const isHome = () => !signedOut && !current() && state.view === "all" && !state.q && !state.kind;
 function updateMore() {
-  $("#more").hidden = !(state.loaded && state.hasMore && state.items.length);
+  $("#more").hidden = !(state.loaded && state.hasMore && state.items.length) || isHome();
 }
 new IntersectionObserver((entries) => {
   if (entries.some((e) => e.isIntersecting)) loadMore();
@@ -575,6 +577,9 @@ function renderHero() {
     title = c.name;
     const subs = (c.children || []).length;
     meta = plural(c.total, "save") + (subs ? ` · ${plural(subs, "subcategory").replace("subcategorys", "subcategories")}` : "");
+  } else if (state.view === "recent") {
+    crumbs.innerHTML = `<button data-go="all">All saves</button>`;
+    title = "Recent saves"; meta = `${plural(state.counts.all, "save")} · newest first`;
   } else if (state.view === "unsorted") {
     title = "Unsorted"; meta = `${plural(state.counts.unsorted, "save")} waiting for a collection`;
   } else if (state.view === "trash") {
@@ -609,7 +614,8 @@ function renderHero() {
 
   // tools
   const tools = [];
-  const canSelect = state.items.length > 0;
+  const home = !c && state.view === "all" && !state.q && !state.kind;
+  const canSelect = state.items.length > 0 && !home;
   if (state.view === "trash") {
     tools.push(["all", I.grid, "All saves"]);
     if (canSelect) tools.push(["select", I.check, "Select", state.selecting ? "on" : ""]);
@@ -764,6 +770,19 @@ function renderShelf() {
   if (state.q || state.kind || state.view !== "all") return;
   const c = current();
   const list = c ? (c.children || []) : state.collections;
+  if (!c && state.counts.all) {
+    const imgs = state.items.filter((it) => it.image).slice(0, 3).map((it) => mediaUrl(it.image));
+    const card = document.createElement("button");
+    card.className = "col-card glass tilt col-recent";
+    card.innerHTML =
+      (imgs.length
+        ? `<div class="col-cover">${[0, 1, 2].map((i) => `<span style="${imgs[i] ? `background-image:url('${esc(imgs[i])}')` : ""}"></span>`).join("")}</div>`
+        : `<div class="col-cover empty">${I.inbox}</div>`) +
+      `<div class="col-name">Recent saves</div>` +
+      `<div class="col-count">${plural(state.counts.all, "save")} · newest first</div>`;
+    card.addEventListener("click", () => go({ view: "recent", collectionId: null }));
+    shelf.appendChild(card);
+  }
   list.forEach((col) => {
     const imgs = coverImages(col, 3);
     const card = document.createElement("button");
@@ -777,7 +796,8 @@ function renderShelf() {
     card.addEventListener("click", () => go({ view: "all", collectionId: col.id }));
     shelf.appendChild(card);
   });
-  $("#boardLabel").hidden = !list.length || !state.items.length;
+  // the All saves home shows folders only; saves themselves live in Recent saves and in each collection
+  $("#boardLabel").hidden = true;
 }
 
 /* ---------- board (masonry) ---------- */
@@ -799,6 +819,7 @@ function renderBoard() {
   board.innerHTML = "";
   if (signedOut) return;
   if (!state.loaded) return;
+  if (!current() && state.view === "all" && !state.q && !state.kind) return;
   if (!state.items.length) {
     board.innerHTML = emptyState();
     return;
@@ -1331,7 +1352,7 @@ function fromHash() {
   const h = location.hash.slice(1);
   const m = h.match(/^c\/(\d+)$/);
   if (m) return { view: "all", collectionId: +m[1] };
-  if (h === "unsorted" || h === "trash") return { view: h, collectionId: null };
+  if (h === "unsorted" || h === "trash" || h === "recent") return { view: h, collectionId: null };
   return { view: "all", collectionId: null };
 }
 // Back/forward and links that change only the #fragment.
