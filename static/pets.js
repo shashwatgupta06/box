@@ -9,7 +9,9 @@
   const HOST = (me && me.dataset.host) || 'header.top';
   const KEY = (me && me.dataset.key) || 'pets.v1';
   const TICK = 100;                      // ms per frame, as in vscode-pets
-  const HOLD = { sitIdle: 50, lie: 60, swipe: 15, idleWithBall: 30, standRight: 50, standLeft: 50 };
+  const HOLD = { sitIdle: [180, 420], lie: [260, 520], swipe: [15, 15], idleWithBall: [50, 70], standRight: [150, 300], standLeft: [150, 300] };
+  const REST = ['sitIdle', 'lie', 'standRight', 'standLeft'];
+  const between = ([a, b]) => a + Math.random() * (b - a);
   const SPRITE = { sitIdle: 'idle', standRight: 'idle', standLeft: 'idle', lie: 'lie', walkRight: 'walk', walkLeft: 'walk',
     runRight: 'walk_fast', runLeft: 'walk_fast', chase: 'run', swipe: 'swipe', idleWithBall: 'with_ball' };
   const GENERIC = {
@@ -39,10 +41,9 @@
   @keyframes petfade { to { opacity: 0; transform: translate(-50%, -4px); } }
   .petball { position: absolute; bottom: 0; left: 0; width: 12px; height: 12px; border-radius: 50%; pointer-events: none;
     background: radial-gradient(circle at 35% 30%, #fff8b0, #FFD60A 45%, #b38f00); box-shadow: 0 2px 4px rgba(0,0,0,.4); }
-  .petthrow { position: absolute; right: 0; bottom: 6px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
-    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); font-size: 14px; opacity: .55; transition: opacity .2s, transform .2s; }
-  .petthrow:hover { opacity: 1; transform: scale(1.08); }
-  @media (max-width: 899px) { .petthrow { width: 34px; height: 34px; } }
+  .petball.rest { pointer-events: auto; cursor: pointer; width: 13px; height: 13px; transition: box-shadow .2s, filter .2s; }
+  .petball.rest::after { content: ""; position: absolute; inset: -14px; }   /* bigger tap target */
+  .petball.rest:hover { filter: brightness(1.15); box-shadow: 0 0 0 4px rgba(255,214,10,.18), 0 2px 4px rgba(0,0,0,.4); }
   @media (prefers-reduced-motion: reduce) { .pet img { transition: none; } .pet .bubble { animation: none; } }
   /* settings block: works inside apps that do not define these components */
   .pets-settings .srow2 { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); min-height: 52px; }
@@ -65,7 +66,7 @@
       this.spec = spec; this.idx = idx;
       this.def = MAN[spec.type];
       this.sprites = new Set((this.def.colors[spec.color] || []));
-      this.speed = (this.def.speed ?? 3) * (0.7 + Math.random() * 0.6);
+      this.speed = (this.def.speed ?? 3) * (0.35 + Math.random() * 0.2);   // about half the vscode-pets pace
       this.el = document.createElement('div'); this.el.className = 'pet';
       this.img = document.createElement('img'); this.img.alt = spec.name || spec.type; this.img.draggable = false;
       this.el.appendChild(this.img);
@@ -88,21 +89,27 @@
     }
     go(state) {
       this.state = state; this.count = 0;
+      this.hold = HOLD[state] ? between(HOLD[state]) : 50;
+      this.walked = 0; this.walkDist = 50 + Math.random() * 200;
       if (state === 'walkLeft' || state === 'runLeft') this.left = true;
       if (state === 'walkRight' || state === 'runRight' || state === 'sitIdle' || state === 'lie' || state === 'standRight') this.left = state === 'standLeft' ? true : (state.endsWith('Right') ? false : this.left);
       const src = `${BASE}${this.spec.type}/${this.spec.color}_${this.sprite(state)}_8fps.gif`;
       if (!this.img.src.endsWith(src)) this.img.src = src;
     }
     next() {
+      const moving = !REST.includes(this.state) && this.state !== 'idleWithBall';
+      // after a stroll, usually settle down again
+      if (moving && Math.random() < 0.8) { this.go(this.has('lie') && Math.random() < 0.35 ? 'lie' : 'sitIdle'); return; }
       const seq = (this.def.seq && this.def.seq[this.state]) || GENERIC[this.state] || ['sitIdle'];
       let opts = seq.filter(s => this.has(s) && s !== 'chase' && s !== 'swipe');
+      if (opts.some(o => o.startsWith('walk')) && Math.random() < 0.75) opts = opts.filter(o => !o.startsWith('run'));
       if (!opts.length) opts = (GENERIC[this.state] || ['sitIdle']).filter(s => this.has(s));
       if (!opts.length) opts = ['sitIdle'];
       if (reduce.matches) opts = ['sitIdle'];
       this.go(rnd(opts));
     }
     frame() {
-      const maxX = Math.max(0, bar.clientWidth - this.w - 40);
+      const maxX = Math.max(0, bar.clientWidth - this.w);
       const st = this.state;
       this.count++;
       if (st === 'chase') {
@@ -111,16 +118,16 @@
         const step = Math.max(4, this.speed * 2.6);
         this.left = target < this.x;
         this.x += Math.max(-step, Math.min(step, target - this.x));
-        if (Math.abs(target - this.x) < 4 && ball.y < 18) { ball.caught = this; ball.el.remove(); this.go(this.has('idleWithBall') ? 'idleWithBall' : 'sitIdle'); this.say('Got it! ' + (this.def.emoji || '')); }
+        if (Math.abs(target - this.x) < 4 && ball.y < 18) { ball.caught = this; ball.el.remove(); this.say('Got it! ' + (this.def.emoji || '')); if (this.has('idleWithBall')) this.go('idleWithBall'); else { this.go('sitIdle'); setTimeout(() => { ball = null; restBall(); }, 1500); } }
       } else if (st === 'walkRight' || st === 'runRight' || st === 'walkLeft' || st === 'runLeft') {
         const dir = st.endsWith('Right') ? 1 : -1, mult = st.startsWith('run') ? 1.6 : 1;
         if (this.speed > 0 && !reduce.matches) {
-          this.x += dir * this.speed * mult;
+          this.x += dir * this.speed * mult; this.walked += this.speed * mult;
           if ((dir > 0 && this.x >= maxX) || (dir < 0 && this.x <= 0)) { this.x = Math.max(0, Math.min(maxX, this.x)); this.next(); }
-          else if (this.count > (st.startsWith('run') ? 130 : 160) && Math.random() < 0.02) this.next();
+          else if (this.walked >= this.walkDist * (st.startsWith('run') ? 1.6 : 1)) this.next();
         } else if (this.count > 60) this.next();
-      } else if (this.count > (HOLD[st] || 50)) {
-        if (st === 'idleWithBall') ball = null;
+      } else if (this.count > this.hold) {
+        if (st === 'idleWithBall') { ball = null; restBall(); }
         this.next();
       }
       this.x = Math.max(0, Math.min(maxX, this.x));
@@ -128,8 +135,16 @@
       this.el.classList.toggle('left', this.left);
     }
     poke() {
-      if (this.has('swipe')) { const back = this.state; this.go('swipe'); this.after = back; }
       this.say(`${this.spec.name || this.spec.type} ${this.def.emoji || ''}`);
+      if (reduce.matches || this.speed <= 0) return;
+      if (REST.includes(this.state) || this.state === 'idleWithBall' || this.state === 'swipe') {
+        // get up and head for the side with more room
+        const right = this.x < (bar.clientWidth - this.w) / 2;
+        const run = this.has('runRight') && Math.random() < 0.3;
+        if (this.state === 'idleWithBall') { ball = null; restBall(); }
+        this.go(run ? (right ? 'runRight' : 'runLeft') : (right ? 'walkRight' : 'walkLeft'));
+        this.walkDist = 120 + Math.random() * 220;
+      }
     }
     say(text, ms = 2200) {
       clearTimeout(this.bt);
@@ -144,18 +159,28 @@
       this.el.addEventListener('pointermove', e => { if (downX == null) return; const dx = e.clientX - downX; if (Math.abs(dx) > 4) { moved = true; this.x = startX + dx; this.left = dx < 0; if (this.state !== 'sitIdle') this.go('sitIdle'); this.count = 0; } });
       this.el.addEventListener('pointerup', () => { if (downX != null && !moved) this.poke(); downX = null; });
       this.el.addEventListener('dblclick', e => { e.preventDefault(); if (this.def.hello) this.say(this.def.hello, 6000); });
-      this.el.addEventListener('mouseenter', () => { if (this.has('swipe') && ['sitIdle', 'lie', 'idleWithBall'].includes(this.state)) { this.after = this.state; this.go('swipe'); } });
     }
     destroy() { this.el.remove(); }
   }
 
   /* ---------------- ball ---------------- */
+  let restEl = null;
+  function restBall() {
+    if (!bar) return;
+    if (!restEl) {
+      restEl = document.createElement('div'); restEl.className = 'petball rest';
+      restEl.title = 'Throw the ball'; restEl.setAttribute('role', 'button'); restEl.setAttribute('aria-label', 'Throw the ball for the pets'); restEl.tabIndex = 0;
+      restEl.addEventListener('click', throwBall);
+      restEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); throwBall(); } });
+    }
+    restEl.style.transform = 'translate(4px, 0)';
+    if (!restEl.isConnected) bar.appendChild(restEl);
+  }
   function throwBall() {
-    if (!bar || !pets.length) return;
-    if (ball && ball.el) ball.el.remove();
+    if (!bar || !pets.length || (ball && !ball.caught)) return;
+    if (restEl) restEl.remove();
     const el = document.createElement('div'); el.className = 'petball'; bar.appendChild(el);
-    const W = bar.clientWidth - 50;
-    ball = { el, x: W - 10, y: 60, vx: -(6 + Math.random() * 10), vy: 7 + Math.random() * 4, caught: null };
+    ball = { el, x: 4, y: 0, vx: 9 + Math.random() * 9, vy: 9 + Math.random() * 4, caught: null };
     for (const p of pets) if (p.speed > 0 && (p.sprites.has('run') || p.sprites.has('walk_fast') || p.sprites.has('walk'))) { p.go('chase'); p.say(rnd(['!', '!!', 'Ball!', '👀'])); }
   }
   function ballFrame() {
@@ -166,6 +191,7 @@
     if (ball.x <= 0) { ball.x = 0; ball.vx = Math.abs(ball.vx) * 0.7; }
     if (ball.x >= W) { ball.x = W; ball.vx = -Math.abs(ball.vx) * 0.7; }
     ball.el.style.transform = `translate(${ball.x.toFixed(1)}px, ${(-ball.y).toFixed(1)}px)`;
+    if (ball.vy === 0 && Math.abs(ball.vx) < 0.2 && !pets.some(p => p.state === 'chase')) { ball.el.remove(); ball = null; restBall(); }
   }
 
   /* ---------------- loop ---------------- */
@@ -173,7 +199,7 @@
     if (document.hidden) return;
     ballFrame();
     for (const p of pets) {
-      if (p.state === 'swipe' && p.count > HOLD.swipe) { p.go(p.after && p.after !== 'swipe' ? p.after : 'sitIdle'); continue; }
+      if (p.state === 'swipe' && p.count > p.hold) { p.go(p.after && p.after !== 'swipe' ? p.after : 'sitIdle'); continue; }
       p.frame();
     }
     // two pets that bump into each other: one swipes now and then
@@ -199,10 +225,8 @@
     clearInterval(timer);
     if (!cfg.on || !cfg.pets.length) return;
     bar = document.createElement('div'); bar.className = 'petbar';
-    const tb = document.createElement('button'); tb.className = 'petthrow'; tb.title = 'Throw a ball'; tb.setAttribute('aria-label', 'Throw a ball for the pets'); tb.textContent = '🎾';
-    tb.addEventListener('click', throwBall);
-    bar.appendChild(tb);
     host.appendChild(bar);
+    restEl = null; ball = null; restBall();
     cfg.pets.forEach((s, i) => { if (MAN[s.type] && MAN[s.type].colors[s.color]) pets.push(new Pet(s, i)); });
     timer = setInterval(loop, TICK);
   }
@@ -218,7 +242,7 @@
   function settings() {
     if (!MAN) return '<div class="nodata">Loading pets…</div>';
     const types = Object.keys(MAN).sort();
-    return `<div class="pets-settings"><div class="srow2"><div class="grow"><div class="ttl">Show pets</div><div class="sub">They live on the line under the header. Click to poke, double-click to say hello, drag to move, 🎾 throws a ball.</div></div><input type="checkbox" class="switch" data-pets="on" ${cfg.on ? 'checked' : ''}></div>
+    return `<div class="pets-settings"><div class="srow2"><div class="grow"><div class="ttl">Show pets</div><div class="sub">They live on the line under the header. Click one to get it moving, double-click to say hello, drag to move it, and tap the ball at the left end of the line to throw it.</div></div><input type="checkbox" class="switch" data-pets="on" ${cfg.on ? 'checked' : ''}></div>
       ${cfg.pets.map((p, i) => `<div class="srow2"><img src="${BASE}${p.type}/${p.color}_idle_8fps.gif" alt="" style="width:36px;height:36px;object-fit:contain;image-rendering:pixelated"><div class="grow"><div class="ttl">${p.name || label(p.type)}</div><div class="sub">${label(p.type)} · ${label(p.color)}</div></div><button type="button" class="btn danger" data-pets="rm" data-i="${i}">Remove</button></div>`).join('')}
       <div class="form-row"><select class="sel" data-pets="type" style="flex:1">${types.map(t => `<option value="${t}">${(MAN[t].emoji ? MAN[t].emoji + ' ' : '') + label(t)}</option>`).join('')}</select>
         <select class="sel" data-pets="color" style="flex:1">${Object.keys(MAN[types[0]].colors).map(c => `<option value="${c}">${label(c)}</option>`).join('')}</select>
