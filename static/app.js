@@ -1445,3 +1445,10 @@ window.addEventListener("resize", () => {
   setInterval(() => { if (!document.hidden && !signedOut && !document.querySelector("dialog[open]")) loadItems({ quiet: true }).catch(() => {}); }, 30000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !signedOut) refresh(); });
 })();
+
+// Pets settings (pets.js draws the pets on the header line)
+document.getElementById("petsBtn")?.addEventListener("click", () => {
+  const d = document.getElementById("dlgPets");
+  d.querySelector("[data-pets-box]").innerHTML = window.Pets ? window.Pets.settings() : "";
+  d.showModal();
+});

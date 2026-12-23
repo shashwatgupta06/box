@@ -98,6 +98,7 @@
         <ul class="tree scroll" id="tree"></ul>
         <div class="foot-actions">
           <button class="btn glassy sm" id="exportBtn" title="Download everything in Box as a JSON file">Export</button>
+          <button class="btn glassy sm" id="petsBtn" title="Pets on the header line">Pets</button>
           <button class="btn glassy sm" id="signOutBtn" hidden>Sign out</button>
         </div>
       </div>
@@ -163,6 +164,15 @@
   </form>
 </dialog>
 
+<!-- Pets -->
+<dialog id="dlgPets" class="sheet">
+  <form method="dialog">
+    <h2>Pets</h2>
+    <div data-pets-box></div>
+    <div class="sheet-actions"><button value="ok" class="btn primary">Done</button></div>
+  </form>
+</dialog>
+
 <!-- New / rename collection -->
 <dialog id="dlgCollection" class="sheet">
   <form method="dialog">
@@ -199,5 +209,6 @@
 
 <script src="static/config.js"></script>
 <script src="static/app.js"></script>
+<script src="static/pets.js" data-base="static/pets/" data-host="header.top" data-key="box.pets.v1"></script>
 </body>
 </html>
