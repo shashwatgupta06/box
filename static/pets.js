@@ -211,7 +211,10 @@
 
   /* ---------------- mount / config ---------------- */
   function defaults() {
-    const d = MAN.dog ? { type: 'dog', color: 'akita' } : { type: Object.keys(MAN)[0], color: Object.keys(MAN[Object.keys(MAN)[0]].colors)[0] };
+    // each app picks its own starter pet: data-default="type:color"
+    const [dt, dc] = ((me && me.dataset.default) || 'dog:akita').split(':');
+    const d = MAN[dt] && MAN[dt].colors[dc] ? { type: dt, color: dc }
+      : MAN.dog ? { type: 'dog', color: 'akita' } : { type: Object.keys(MAN)[0], color: Object.keys(MAN[Object.keys(MAN)[0]].colors)[0] };
     d.name = rnd(MAN[d.type].names || ['Pet']);
     return { on: true, pets: [d] };
   }
