@@ -16,10 +16,10 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   font: 14px/1.45 var(--font); color: var(--ink); letter-spacing: -.005em; min-height: 100vh;
-  background: radial-gradient(1400px 900px at 15% -20%, rgba(48, 209, 88, .26), transparent 60%),
-    radial-gradient(1200px 800px at 110% 10%, rgba(0, 168, 107, .20), transparent 60%),
-    linear-gradient(180deg, #0B0E14 0%, #0E131C 60%, #0B0F16 100%);
-  background-color: #0B0E14; background-attachment: fixed; -webkit-font-smoothing: antialiased; overflow-x: hidden;
+  background: radial-gradient(1400px 900px at 15% -20%, rgba(20, 150, 95, .30), transparent 60%),
+    radial-gradient(1200px 800px at 110% 10%, rgba(8, 110, 75, .26), transparent 60%),
+    linear-gradient(180deg, #06120D 0%, #081A12 60%, #050F0A 100%);
+  background-color: #06120D; background-attachment: fixed; -webkit-font-smoothing: antialiased; overflow-x: hidden;
 }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
@@ -33,9 +33,9 @@ code { font-family: var(--mono); }
 /* drifting shapes behind the glass, warm */
 .orbs { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 .orbs i { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .34; mix-blend-mode: screen; animation: float 40s ease-in-out infinite alternate; }
-.orbs i:nth-child(1) { width: 620px; height: 620px; left: -160px; top: 10%; background: #30D158; }
-.orbs i:nth-child(2) { width: 520px; height: 520px; right: -140px; top: -120px; background: #00A86B; animation-duration: 48s; }
-.orbs i:nth-child(3) { width: 700px; height: 700px; left: 40%; bottom: -420px; background: #78F0A0; opacity: .2; animation-duration: 56s; }
+.orbs i:nth-child(1) { width: 620px; height: 620px; left: -160px; top: 10%; background: #12A16B; }
+.orbs i:nth-child(2) { width: 520px; height: 520px; right: -140px; top: -120px; background: #0B6E4F; animation-duration: 48s; }
+.orbs i:nth-child(3) { width: 700px; height: 700px; left: 40%; bottom: -420px; background: #2FD27F; opacity: .16; animation-duration: 56s; }
 @keyframes float { 0% { transform: translate3d(0, 0, 0); } 100% { transform: translate3d(50px, -30px, 0); } }
 
 /* ---------- glass ---------- */
