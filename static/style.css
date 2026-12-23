@@ -550,8 +550,10 @@ nav.tabs button.active { background: rgba(255, 255, 255, .12); color: var(--ink)
   .btn { min-height: 44px; }
   .tool, .chip { height: 44px; }
   .col-chips { display: flex; }
+  .col-chips:has(+ .shelf:not(:empty)) { display: none; }   /* the folder cards already list the collections */
   .tool[data-act=add], .tool[data-act=menu] { display: none; }   /* the header + and the tab bar cover these */
-  .shelf { display: none; }
+  .shelf { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }   /* folders (Recent saves + collections) are the home page */
+  .col-card { padding: 8px 8px 12px; }
   .sheet {
     width: 100vw; max-width: 100vw; max-height: 92vh; margin: auto 0 0; border-radius: 22px 22px 0 0; border-bottom: 0;
     padding-bottom: calc(24px + env(safe-area-inset-bottom)); transform: translateY(40px);
