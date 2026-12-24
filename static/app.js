@@ -1480,3 +1480,4 @@ document.getElementById("petsBtn")?.addEventListener("click", () => {
   d.querySelector("[data-pets-box]").innerHTML = window.Pets ? window.Pets.settings() : "";
   d.showModal();
 });
+window.__appOk = true;   // the app started; sw-client only self-heals when this never ran
