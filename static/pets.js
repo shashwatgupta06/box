@@ -1,6 +1,6 @@
 /* Desk pets that live on the header divider (sprites and behaviour sequences from vscode-pets).
    Each pet runs its own state machine: sit, lie, walk, run, swipe when poked, chase a thrown ball and sit with it.
-   v3 (2026-12-24) adds hand-drawn frames for the pets in use (sleep, happy, eat, crouch, leap; tools/pixel/make_frames.py) and code-driven animations on top of the sprites (jump, backflip, spin, dance, shake, happy hop,
+   v4 (2026-12-24): hand-drawn animations for the pets in use (Ops/tools/pixel/*_anims.py, listed in pets.json "anims") played as tricks; code-driven extras on top of the sprites (jump, backflip, spin, dance, shake, happy hop,
    eat, nap with Zzz, lift and drop with gravity, celebrate), particles (hearts, notes, crumbs, drops, confetti, emotes),
    pets that meet and nuzzle or play tag, follow-the-cursor, facing the cursor, a mood that petting and treats raise,
    and an action menu: right-click or long-press a pet.
@@ -18,11 +18,17 @@
   const between = ([a, b]) => a + Math.random() * (b - a);
   const SPRITE = { sitIdle: 'idle', standRight: 'idle', standLeft: 'idle', lie: 'lie', walkRight: 'walk', walkLeft: 'walk',
     runRight: 'walk_fast', runLeft: 'walk_fast', chase: 'run', swipe: 'swipe', idleWithBall: 'with_ball', act: 'idle', toward: 'walk' };
-  // hand-drawn frames (tools/pixel/make_frames.py) for the pets in use; others fall back to their own sprites
-  const ACT_SPRITE = {
-    jump: t => t < .14 || t > .88 ? 'crouch' : 'leap', backflip: t => t < .1 || t > .9 ? 'crouch' : 'leap', celebrate: t => t < .12 || t > .9 ? 'crouch' : 'leap',
-    happy: () => 'happy', nuzzle: () => 'happy', eat: () => 'eat', land: () => 'crouch', wave: () => 'happy', dance: t => (t * 10) % 2 < 1 ? 'happy' : 'idle',
-  };
+  // hand-drawn animations (Ops/tools/pixel/*_anims.py): pets.json "anims": {color: {name: [frames, ms]}}
+  const ANIM_LABEL = { sleep: ['💤', 'Sleep'], eat: ['🍪', 'Eat'], graze: ['🌿', 'Graze'], jump: ['⤴️', 'Jump'], hop: ['⤴️', 'Hop'],
+    dig: ['🕳️', 'Dig'], wag: ['🐾', 'Wag tail'], bow: ['🙇', 'Play bow'], roll: ['🔄', 'Roll over'], hide: ['🐢', 'Hide in shell'],
+    flip: ['🙃', 'Flip over'], quack: ['📣', 'Quack'], dabble: ['💦', 'Dabble'], turn: ['↩️', 'Turn around'], wave: ['👋', 'Wave'],
+    rear: ['🐎', 'Rear up'], buck: ['💥', 'Buck'] };
+  const ANIM_SAY = { quack: ['Quack!', 'QUACK', 'Quack quack'], wag: ['♥', 'Hehe'], wave: ['Hi!', '👋'], rear: ['Neigh!', 'Hyaa!'],
+    buck: ['Wheee!', 'Yeehaw'], roll: ['Rub my belly?', 'Wiggle wiggle'], flip: ['Oops!', 'Help me up!'], hide: ['…', 'Nobody home'],
+    dig: ['Something down here…', '*dig dig*'], bow: ['Play with me!', 'Wanna play?'], dabble: ['*splash*', 'Blub'], turn: ['Hello there', 'Ta-da'],
+    jump: ['Hup!', 'Wheee'], hop: ['Boing!', 'Hop!'] };
+  const LOVE = { fox: 'wag', turtle: 'hop', 'rubber-duck': 'quack', panda: 'wave', horse: 'buck' };     // what petting sets off
+  const ARC = { jump: 34, hop: 18 };                                                                  // these leave the line
   const GENERIC = {
     sitIdle: ['walkRight', 'runRight', 'lie'], standRight: ['walkRight', 'walkLeft'], standLeft: ['walkRight', 'walkLeft'],
     lie: ['walkRight', 'runRight'], walkRight: ['walkLeft', 'runLeft'], runRight: ['walkLeft', 'runLeft'],
@@ -147,6 +153,7 @@
       this.el.style.setProperty('--pw', this.w + 'px');
       this.x = Math.random() * Math.max(0, bar.clientWidth * 0.6 - this.w);
       this.y = 0; this.vy = 0; this.left = false; this.act = null; this.napping = false; this.target = null;
+      this.anims = (this.def.anims && this.def.anims[spec.color]) || {};
       this.go(this.def.start && SPRITE[this.def.start] ? this.def.start : 'sitIdle');
       this.bind();
     }
@@ -171,6 +178,22 @@
       if (state === 'walkRight' || state === 'runRight' || state === 'sitIdle' || state === 'lie' || state === 'standRight') this.left = state === 'standLeft' ? true : (state.endsWith('Right') ? false : this.left);
       this.show(this.sprite(state));
     }
+    hasAnim(n) { return !!this.anims[n] && this.sprites.has(n); }
+    /* play a hand-drawn animation once (or `loops` times), then settle */
+    anim(name, after = 'sitIdle', loops = 1) {
+      if (!this.hasAnim(name)) return false;
+      this.napping = false; this.act = null; this.pose({});
+      if (this.state === 'idleWithBall') { ball = null; restBall(); }
+      const [n, ms] = this.anims[name];
+      loops = Math.max(loops, Math.ceil(1400 / (n * ms)));      // short loops (wag, dig) repeat so they read
+      this.state = 'anim'; this.count = 0; this.animName = name; this.animAfter = after;
+      this.animStart = Date.now(); this.animEnd = this.animStart + n * ms * loops;
+      this.img.src = '';                                    // restart the GIF from its first frame
+      this.show(name);
+      if (ANIM_SAY[name] && Math.random() < .6) this.say(rnd(ANIM_SAY[name]), 1500);
+      return true;
+    }
+    tricks() { return Object.keys(this.anims).filter(n => !['sleep', 'eat', 'graze'].includes(n) && this.hasAnim(n)); }
     /* code-driven animation; after it ends the pet settles */
     play(name, after = 'sitIdle') {
       const a = ACTS[name]; if (!a) return;
@@ -197,7 +220,11 @@
       // now and then a little trick of its own; more naps at night and when the mood is low
       const h = new Date().getHours(), night = h >= 23 || h < 6;
       if (!reduce.matches && Math.random() < (night ? .25 : .06) * (this.spec.mood < 35 ? 1.6 : 1)) { this.nap(); return; }
-      if (!reduce.matches && Math.random() < .1 && this.spec.mood > 40) { this.play(rnd(['jump', 'stretch', 'happy', 'spin', 'shake'])); return; }
+      if (!reduce.matches && Math.random() < .14 && this.spec.mood > 35) {
+        const own = this.tricks();
+        if (own.length) { this.anim(rnd(own)); return; }
+        this.play(rnd(['jump', 'stretch', 'happy'])); return;
+      }
       const seq = (this.def.seq && this.def.seq[this.state]) || GENERIC[this.state] || ['sitIdle'];
       let opts = seq.filter(s => this.has(s) && s !== 'chase' && s !== 'swipe' && SPRITE[s]);
       if (opts.some(o => o.startsWith('walk')) && Math.random() < 0.75) opts = opts.filter(o => !o.startsWith('run'));
@@ -222,17 +249,23 @@
       const maxX = Math.max(0, bar.clientWidth - this.w);
       const st = this.state;
       this.count++;
-      if (this.held) { this.pose({ r: Math.sin(Date.now() / 120) * 8 }); if (this.sprites.has('leap')) this.show('leap'); this.place(maxX); return; }
+      if (this.held) { this.pose({ r: Math.sin(Date.now() / 120) * 8 }); this.place(maxX); return; }
       if (this.y > 0 || this.vy) {                       // falling after being dropped
         this.vy -= 2.2; this.y += this.vy;
         if (this.y <= 0) { this.y = 0; this.vy = 0; this.play('land'); this.say(rnd(['Whoa!', 'Again!', 'Phew', '😵‍💫']), 1400); }
-        this.pose({ r: this.vy * .6 }); if (this.sprites.has('leap')) this.show('leap'); this.place(maxX); return;
+        this.pose({ r: this.vy * .6 }); this.place(maxX); return;
+      }
+      if (st === 'anim') {
+        const t = Math.min(1, (Date.now() - this.animStart) / Math.max(1, this.animEnd - this.animStart));
+        const arc = ARC[this.animName];
+        this.pose(arc && t > .15 && t < .85 ? { y: arc * 4 * ((t - .15) / .7) * (1 - (t - .15) / .7) } : {});
+        if (this.animName === 'eat' || this.animName === 'graze') { if (this.count % 6 === 3) this.fx('•', { cls: 'fall', dx: rnd([-10, 10]), size: 9, color: '#d9a25b' }); }
+        if (Date.now() >= this.animEnd) { this.pose({}); const a = this.animAfter; this.animName = null; if (a === 'nap') this.nap(); else if (a === 'happy') { this.fx('♥'); this.go('sitIdle'); } else this.go(a); }
+        this.place(maxX); return;
       }
       if (st === 'act' && this.act) {
         const a = ACTS[this.act.name], t = Math.min(1, this.act.n / a.dur);
         this.pose(a.pose(t, this));
-        const want = ACT_SPRITE[this.act.name] && ACT_SPRITE[this.act.name](t);
-        this.show(want && this.sprites.has(want) ? want : this.sprite('sitIdle'));
         if (a.fx) a.fx(this, this.act.n);
         if (++this.act.n > a.dur) { const after = this.act.after; this.act = null; this.pose({}); if (after === 'nap') this.nap(); else this.go(after); }
         this.place(maxX); return;
@@ -260,7 +293,7 @@
         const step = Math.max(3, this.speed * 2.2);
         this.left = target < this.x;
         this.x += Math.max(-step, Math.min(step, target - this.x));
-        if (Math.abs(target - this.x) < 4 && this.treat.y <= 0) { this.treat.el.remove(); this.treat = null; this.mood(12); this.play('eat', Math.random() < .5 ? 'sitIdle' : 'happyAfter'); }
+        if (Math.abs(target - this.x) < 4 && this.treat.y <= 0) { this.treat.el.remove(); this.treat = null; this.mood(12); if (!this.anim(this.hasAnim('eat') ? 'eat' : 'graze', 'happy', 2)) this.play('eat', Math.random() < .5 ? 'sitIdle' : 'happyAfter'); }
       } else if (st === 'walkRight' || st === 'runRight' || st === 'walkLeft' || st === 'runLeft') {
         const dir = st.endsWith('Right') ? 1 : -1, mult = st.startsWith('run') ? 1.6 : 1;
         if (this.speed > 0 && !reduce.matches) {
@@ -311,7 +344,13 @@
       this.show(this.sprites.has('walk_fast') ? 'walk_fast' : this.sprite('walkRight'));
       this.say(rnd(['A treat!', 'For me?', '😋']), 1400);
     }
-    pet() { this.mood(8); if (this.napping) { this.fx('♥'); this.say('*happy snore*', 1600); return; } this.play('happy'); this.say(rnd(['Purr…', '♥', 'More please', 'Hehe']), 1600); }
+    pet() {
+      this.mood(8);
+      if (this.napping) { this.fx('♥'); this.say('*happy snore*', 1600); return; }
+      for (let k = 0; k < 3; k++) setTimeout(() => this.fx(rnd(['♥', '❤️', '💕']), { dx: rnd([-14, -4, 6, 14]) }), k * 260);
+      if (!this.anim(LOVE[this.spec.type])) this.play('happy');
+      this.say(rnd(['Purr…', '♥', 'More please', 'Hehe']), 1600);
+    }
     fx(text, o = {}) {
       const s = document.createElement('span'); s.className = 'pfx' + (o.cls ? ' ' + o.cls : '');
       s.textContent = text;
@@ -347,7 +386,7 @@
         if (!moved) return;
         this.napping = false; this.act = null;
         if (dy < -14 || this.held) {                    // lifted off the line
-          if (!this.held) { this.held = true; this.el.classList.add('held'); this.show(this.sprites.has('leap') ? 'leap' : this.sprite('sitIdle')); this.say(rnd(['Hey!', 'Whee!', 'Put me down!', '😮']), 1400); }
+          if (!this.held) { this.held = true; this.el.classList.add('held'); this.show(this.sprite('sitIdle')); this.say(rnd(['Hey!', 'Whee!', 'Put me down!', '😮']), 1400); }
           this.y = Math.max(0, Math.min(90, -dy)); this.x = startX + dx;
         } else { this.x = startX + dx; this.left = dx < 0; if (this.state !== 'sitIdle') this.go('sitIdle'); this.count = 0; }
       });
@@ -365,11 +404,13 @@
   }
 
   /* ---------------- action menu (right-click or long-press a pet) ---------------- */
-  const MENU = [
-    ['Care', [['pet', '🤚', 'Pet'], ['feed', '🍪', 'Give a treat'], ['ball', '🎾', 'Throw the ball'], ['nap', '💤', 'Nap time']]],
-    ['Tricks', [['jump', '⤴️', 'Jump'], ['backflip', '🤸', 'Backflip'], ['spin', '🌀', 'Spin'], ['dance', '💃', 'Dance'], ['shake', '💦', 'Shake'], ['wave', '👋', 'Wave'], ['celebrate', '🎉', 'Celebrate'], ['stretch', '🙆', 'Stretch']]],
-    ['Move', [['come', '📍', 'Come here'], ['follow', '🐾', 'Follow me'], ['all', '🎊', 'Everyone party']]],
-  ];
+  const CARE = [['pet', '🤚', 'Pet'], ['feed', '🍪', 'Give a treat'], ['ball', '🎾', 'Throw the ball'], ['nap', '💤', 'Nap time']];
+  const MOVE = [['come', '📍', 'Come here'], ['follow', '🐾', 'Follow me'], ['all', '🎊', 'Everyone show off']];
+  const FALLBACK_TRICKS = [['jump', '⤴️', 'Jump'], ['wave', '👋', 'Wave'], ['dance', '💃', 'Dance'], ['stretch', '🙆', 'Stretch']];
+  function menuFor(p) {
+    const own = p.tricks().map(n => ['anim:' + n, ...(ANIM_LABEL[n] || ['✨', n])]);
+    return [['Care', CARE], ['Tricks', own.length ? own : FALLBACK_TRICKS], ['Move', MOVE]];
+  }
   function closeMenu() {
     if (!menu) return;
     const m = menu; menu = null; m.classList.add('out'); setTimeout(() => m.remove(), 170);
@@ -380,7 +421,7 @@
     const moodTxt = p.spec.mood > 75 ? 'Very happy' : p.spec.mood > 45 ? 'Content' : p.spec.mood > 20 ? 'A bit bored' : 'Lonely';
     m.innerHTML = `<div class="pm-head"><img src="${BASE}${p.spec.type}/${p.spec.color}_idle_8fps.gif" alt=""><div><div class="pm-name">${(p.spec.name || p.spec.type).replace(/</g, '&lt;')}</div>
       <div class="pm-mood"><i><b style="width:${p.spec.mood}%"></b></i>${moodTxt}</div></div></div>` +
-      MENU.map(([sec, items]) => `<div class="pm-sec">${sec}</div><div class="pm-grid">${items.map(([k, ic, l]) => `<button type="button" role="menuitem" data-k="${k}" class="${k === 'follow' && cfg.follow ? 'on' : ''}"><span>${ic}</span><span>${k === 'follow' && cfg.follow ? 'Stop following' : l}</span></button>`).join('')}</div>`).join('') +
+      menuFor(p).map(([sec, items]) => `<div class="pm-sec">${sec}</div><div class="pm-grid">${items.map(([k, ic, l]) => `<button type="button" role="menuitem" data-k="${k}" class="${k === 'follow' && cfg.follow ? 'on' : ''}"><span>${ic}</span><span>${k === 'follow' && cfg.follow ? 'Stop following' : l}</span></button>`).join('')}</div>`).join('') +
       `<div class="pm-rename"><input type="text" maxlength="24" placeholder="Rename" aria-label="Rename this pet" value=""><button type="button" data-k="rename"><span>✏️</span><span>Save</span></button></div>`;
     document.body.appendChild(m);
     const r = p.el.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
@@ -405,7 +446,8 @@
     else if (k === 'nap') p.nap();
     else if (k === 'come') p.walkTo(cursorX != null ? cursorX - p.w / 2 : bar.clientWidth / 2 - p.w / 2, rnd(['Coming!', 'On my way', '🐾']));
     else if (k === 'follow') { cfg.follow = !cfg.follow; save(); p.say(cfg.follow ? 'I will follow you!' : 'OK, staying here.'); }
-    else if (k === 'all') pets.forEach((q, i) => setTimeout(() => q.play(rnd(['dance', 'celebrate', 'backflip', 'spin'])), i * 220));
+    else if (k === 'all') pets.forEach((q, i) => setTimeout(() => { const own = q.tricks(); if (!(own.length && q.anim(rnd(own)))) q.play(rnd(['dance', 'celebrate', 'jump'])); }, i * 260));
+    else if (k.startsWith('anim:')) { p.anim(k.slice(5)); p.mood(2); }
     else if (ACTS[k]) { p.play(k); if (k !== 'stretch') p.mood(2); }
   }
   document.addEventListener('pointerdown', e => { if (menu && !menu.contains(e.target) && !e.target.closest('.pet')) closeMenu(); }, true);
