@@ -1431,7 +1431,6 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
     clearTimeout(swT);
     swT = setTimeout(() => { loadItems({ quiet: true }).catch(() => {}); if (/\/api\/(state|collections)/.test(m.url)) loadState().catch(() => {}); }, 150);
   });
-});
 }
 
 function showSkeleton() {
