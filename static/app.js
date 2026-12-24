@@ -1422,8 +1422,16 @@ function takeShared() {
 }
 
 if ("serviceWorker" in navigator && location.protocol === "https:") {
-  // At the site root (next to index.html) so it covers the whole app; lets the page be installed.
+  // instant loading: the service worker shows the saved copy first and posts here when fresher data arrived
   navigator.serviceWorker.register(new URL("sw.js", location.href.split("#")[0].replace(/[^/]*$/, ""))).catch(() => {});
+  let swT = 0;
+  navigator.serviceWorker.addEventListener("message", (e) => {
+    const m = e.data || {};
+    if (m.type !== "sw-update" || m.kind !== "data" || signedOut) return;
+    clearTimeout(swT);
+    swT = setTimeout(() => { loadItems({ quiet: true }).catch(() => {}); if (/\/api\/(state|collections)/.test(m.url)) loadState().catch(() => {}); }, 150);
+  });
+});
 }
 
 function showSkeleton() {
