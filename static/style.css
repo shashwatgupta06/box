@@ -13,13 +13,30 @@
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; min-height: 100lvh; }
+/* iOS shows the canvas (not fixed layers) under the status bar of a home-screen app: the canvas is one flat colour,
+   equal to theme-color and to the sky's top edge, so the two meet without a seam. */
 body {
   font: 14px/1.45 var(--font); color: var(--ink); letter-spacing: -.005em; min-height: 100vh;
-  background: radial-gradient(1400px 900px at 15% -20%, rgba(212, 175, 55, .07), transparent 55%),
+  background: #1E5440; -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+/* The ground is a fixed layer, not a fixed body background: in a home-screen app iOS sizes fixed backgrounds to the
+   area between the status bar and the home indicator (a flat strip under the tab bar). Sized from the large viewport. */
+.sky {
+  position: fixed; z-index: -2; pointer-events: none; left: 0; right: 0;
+  top: calc(-1 * env(safe-area-inset-top, 0px));
+  height: calc(100lvh + env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px) + 60px);
+  background:
+    linear-gradient(180deg, #1E5440 0, #1E5440 calc(env(safe-area-inset-top, 0px) + 4px), rgba(30, 84, 64, 0) calc(env(safe-area-inset-top, 0px) + 120px)),
+    radial-gradient(1400px 900px at 15% -20%, rgba(212, 175, 55, .07), transparent 55%),
     radial-gradient(1100px 800px at 72% 45%, rgba(28, 88, 68, .45), transparent 65%),
     linear-gradient(160deg, #1E5440 0%, #24482C 55%, #3B4A1C 100%);
-  background-color: #1E5440; background-attachment: fixed; -webkit-font-smoothing: antialiased; overflow-x: hidden;
+}
+@media (display-mode: standalone) { body { min-height: calc(100lvh + 1px); } }
+/* fine film grain over everything */
+body::after {
+  content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: .06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
 }
 button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
 button { background: none; border: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
@@ -49,6 +66,10 @@ code { font-family: var(--mono); }
 }
 .glass::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
                  background: linear-gradient(180deg, rgba(255, 255, 255, .06), transparent 40%); }
+/* lit hairline edge, warmed toward the gold */
+.glass::after, .signin::after, .sheet::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(160deg, rgba(255, 246, 214, .30), rgba(255, 246, 214, .06) 40%, rgba(255, 246, 214, .02) 70%, rgba(255, 246, 214, .12));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
 .glass.tilt { transform-style: preserve-3d; }
 .glass.hov { border-color: rgba(255, 255, 255, .16);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 2px 4px rgba(0, 0, 0, .3), 0 16px 36px rgba(0, 0, 0, .34), 0 44px 90px rgba(0, 0, 0, .38); }
@@ -96,8 +117,9 @@ nav.tabs button.active { background: rgba(255, 255, 255, .12); color: var(--ink)
 .btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .4; pointer-events: none; }
 .btn.primary { background: linear-gradient(180deg, var(--acc2), var(--acc)); color: var(--acc-ink);
-               box-shadow: 0 6px 18px rgba(212, 175, 55, .28), inset 0 1px 0 rgba(255, 255, 255, .45); }
-.btn.primary:hover { box-shadow: 0 8px 24px rgba(212, 175, 55, .38), inset 0 1px 0 rgba(255, 255, 255, .45); }
+               box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 6px 18px rgba(212, 175, 55, .28); }
+.btn.primary:hover { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 0 -1px 0 rgba(0, 0, 0, .12), 0 8px 24px rgba(212, 175, 55, .38); }
+.btn.primary:active { transform: scale(.982); }
 .btn.glassy, .btn.outline { background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .10); color: var(--ink); }
 .btn.glassy:hover, .btn.outline:hover { background: rgba(255, 255, 255, .11); }
 .btn.ghost { color: var(--sub); }
@@ -222,6 +244,14 @@ nav.tabs button.active { background: rgba(255, 255, 255, .12); color: var(--ink)
 .board-col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--gutter); }
 .board.view-in { animation: viewin .4s var(--ease); }
 @keyframes viewin { from { opacity: 0; transform: translateY(6px); } }
+/* staggered entrance after a view change only (never on background refresh); backwards fill so hover tilt keeps working */
+.shelf.view-in > *, .board.view-in > .board-col { animation: rise .6s var(--ease) backwards; }
+.shelf.view-in > :nth-child(2), .board.view-in > .board-col:nth-child(2) { animation-delay: .05s; }
+.shelf.view-in > :nth-child(3), .board.view-in > .board-col:nth-child(3) { animation-delay: .1s; }
+.shelf.view-in > :nth-child(4), .board.view-in > .board-col:nth-child(4) { animation-delay: .15s; }
+.shelf.view-in > :nth-child(5), .board.view-in > .board-col:nth-child(5) { animation-delay: .2s; }
+.shelf.view-in > :nth-child(n+6) { animation-delay: .24s; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 
 /* Many cards: same glass look without a per-card backdrop blur (the orbs behind are already blurred). */
 .tile { cursor: pointer; overflow: hidden; backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -289,9 +319,11 @@ nav.tabs button.active { background: rgba(255, 255, 255, .12); color: var(--ink)
 .signed-out .stats, .signed-out .tools, .signed-out .toolbar, .signed-out #viewNav, .signed-out .create,
 .signed-out .status, .signed-out .menu-btn, .signed-out .drawer, .signed-out .tabbar, .signed-out .hero,
 .signed-out .col-chips { display: none !important; }
-.signed-out .board { display: block; }
+/* the sign-in card sits centred in the space under the header */
+.signed-out .board { display: flex; flex-direction: column; justify-content: center; margin-top: 0;
+  min-height: calc(100lvh - env(safe-area-inset-top, 0px) - 200px - env(safe-area-inset-bottom, 0px)); padding-bottom: 5vh; }
 .signin {
-  max-width: 560px; margin: 4vh auto 0; padding: 40px 28px 34px; border-radius: var(--r);
+  max-width: 560px; margin: 0 auto; flex-shrink: 0; position: relative; padding: 40px 28px 34px; border-radius: var(--r);
   background: linear-gradient(180deg, rgba(255, 255, 255, .075), rgba(255, 255, 255, .035));
   backdrop-filter: blur(30px) saturate(140%); -webkit-backdrop-filter: blur(30px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, .10);
@@ -562,7 +594,7 @@ nav.tabs button.active { background: rgba(255, 255, 255, .12); color: var(--ink)
   @starting-style { .sheet[open] { opacity: 0; transform: translateY(60px); } }
   .sheet::before { content: ""; position: absolute; top: 8px; left: 50%; width: 38px; height: 5px; margin-left: -19px;
                    border-radius: 3px; background: rgba(255, 255, 255, .25); z-index: 2; }
-  .sheet-item[open] { grid-template-columns: 1fr; overflow-y: auto; }
+  .sheet-item[open], .sheet-item.no-media[open] { grid-template-columns: 1fr; overflow-y: auto; width: 100vw; }
   .item-media { max-height: 46vh; min-height: 180px; }
   .item-media img { max-height: 46vh; }
   .item-body { max-height: none; overflow: visible; padding: 22px 20px 4px; }
@@ -591,6 +623,18 @@ nav.tabs button.active { background: rgba(255, 255, 255, .12); color: var(--ink)
 @media (max-width: 420px) {
   .pill { width: 44px; padding: 0; justify-content: center; }
   .pill .pill-txt { display: none; }
+}
+
+/* Home-screen app: iOS 26 blurs content just under the status bar, so the header sits ~28pt lower there.
+   Browser spacing is unchanged. */
+@media (display-mode: standalone) {
+  .wrap { padding-top: calc(56px + env(safe-area-inset-top)); }
+}
+@media (display-mode: standalone) and (max-width: 899px) {
+  .wrap { padding-top: calc(42px + env(safe-area-inset-top)); }
+}
+@media (display-mode: standalone) and (max-width: 1200px) {
+  .drawer { top: calc(40px + env(safe-area-inset-top)); }
 }
 
 /* reduced motion: no tilt, no drift, no animations */

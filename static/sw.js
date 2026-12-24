@@ -8,7 +8,7 @@ self.CONFIG = {"name": "box", "shell": ["./"], "api": ["https://34-60-66-205.ssl
    - Never cached: anything that is not GET, sign-in/out, live streams, and the paths in CONFIG.skip.
    CONFIG = { name, shell: [urls to keep ready], api: [path prefixes that are data], skip: [path prefixes], origins: [extra origins], max } */
 const C = Object.assign({ name: 'app', shell: [], api: ['/api/'], skip: [], origins: [], max: 600 }, self.CONFIG || {});
-const CACHE = `${C.name}-instant-v2`;   // bump to drop every saved copy on all devices (v2: after the broken Box deploy, 2026-12-25)
+const CACHE = `${C.name}-instant-v3`;   // bump to drop every saved copy on all devices (v3: home-screen polish, 2026-12-25)
 const SCOPE = new URL(self.registration ? self.registration.scope : self.location.href);
 
 self.addEventListener('install', e => {

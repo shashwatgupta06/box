@@ -104,6 +104,7 @@ function showSignIn(message) {
     <div class="signin-or"><span>or, on the phone with Telegram</span></div>
     <p class="signin-alt">Send just <code>login</code> and tap the link Box replies with.</p>`}</div>`;
   if (!noServer) startPairing();
+  nudgeViewport();
 }
 
 // Pairing: this screen shows a code; "login <code>" sent in the Box chat approves it, and the poll below
@@ -152,6 +153,7 @@ function signedIn() {
   if (!signedOut) return;
   signedOut = false;
   document.documentElement.classList.remove("signed-out");
+  nudgeViewport();
 }
 
 // "Not signed in" is shown by the sign-in screen; keep it out of the console.
@@ -765,6 +767,10 @@ function coverImages(c, n = 3) {
 function renderShelf() {
   if (signedOut) return;
   const shelf = $("#shelf");
+  // folders rise in after a view change (the board's skeleton or animateNext), never on a background refresh
+  const animate = state.animateNext || !!$("#board .skeleton");
+  shelf.classList.remove("view-in");
+  if (animate) { void shelf.offsetWidth; shelf.classList.add("view-in"); }
   shelf.innerHTML = "";
   $("#boardLabel").hidden = true;
   if (state.q || state.kind || state.view !== "all") return;
@@ -1449,8 +1455,20 @@ window.addEventListener("resize", () => {
   if (n !== lastCols && state.loaded) { lastCols = n; renderBoard(); }
 });
 
+/* ---------- home-screen viewport ----------
+ * iOS home-screen apps measure a short viewport at launch (and after returning) until the first scroll; a 1px
+ * scroll and back makes iOS re-measure at once, so the ground and the tab bar sit where they should. */
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+function nudgeViewport() {
+  if (!standalone) return;
+  requestAnimationFrame(() => { const y = window.scrollY; window.scrollTo(0, y + 1); requestAnimationFrame(() => window.scrollTo(0, y)); });
+}
+window.addEventListener("pageshow", nudgeViewport);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(nudgeViewport, 60); });
+
 /* ---------- boot ---------- */
 (function boot() {
+  nudgeViewport(); setTimeout(nudgeViewport, 350);
   lastCols = columnCount();
   showSkeleton();
   const shared = takeShared();
